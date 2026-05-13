@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Money Changer  -  Exchange Fee Calculator & Invoice | Hashcode</title>
+<meta name="description" content="Currency exchange calculator with configurable fee. Convert money, deduct your spread, and generate a PDF invoice. By Hashcode.">
+<meta property="og:title" content="Money Changer  -  Exchange Fee Calculator">
+<meta property="og:description" content="Convert currency with your exchange rate spread. Set your fee %, calculate client payout, and generate professional invoices.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💱</text></svg>">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f12;
+    --surface: #1a1a21;
+    --border: #2a2a3a;
+    --accent: #7c5cfc;
+    --accent-glow: rgba(124, 92, 252, 0.3);
+    --danger: #ff4757;
+    --success: #2ed573;
+    --warning: #ffa502;
+    --text: #e8e8f0;
+    --text-dim: #8888aa;
+  }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+
+  .page { max-width: 520px; margin: 0 auto; }
+
+  h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--accent);
+    text-shadow: 0 0 20px var(--accent-glow);
+    text-align: center;
+    margin-bottom: 20px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+    margin-bottom: 14px;
+  }
+
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .field label {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-dim);
+  }
+
+  .field input, .field select {
+    width: 100%;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.2s;
+    font-family: inherit;
+  }
+
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .field input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+  .field input[type="number"]::-webkit-inner-spin-button,
+  .field input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+  .converter-grid {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 10px;
+    align-items: end;
+  }
+
+  .swap-btn {
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    border-radius: 8px;
+    width: 40px;
+    height: 40px;
+    font-size: 1.2rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: end;
+    margin-bottom: 2px;
+    flex-shrink: 0;
+  }
+  .swap-btn:hover { background: var(--accent); color: #fff; box-shadow: 0 0 16px var(--accent-glow); }
+  .swap-btn:active { transform: scale(0.92); }
+
+  .fee-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .fee-input-wrap {
+    position: relative;
+  }
+
+  .fee-input-wrap input { padding-right: 28px; }
+
+  .fee-suffix {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    pointer-events: none;
+  }
+
+  /* Result */
+  .result-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .result-row:last-child { border-bottom: none; }
+  .result-row .label { font-size: 0.85rem; color: var(--text-dim); }
+  .result-row .value { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  .result-row.gross .value { color: var(--text); }
+  .result-row.fee .value { color: var(--danger); }
+  .result-row.net { padding-top: 14px; margin-top: 4px; border-top: 2px solid var(--accent); border-bottom: none; }
+  .result-row.net .label { color: var(--text); font-weight: 700; font-size: 0.95rem; }
+  .result-row.net .value { color: var(--success); font-size: 1.4rem; font-weight: 800; }
+
+  .rate-info {
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    margin-top: 10px;
+    text-align: right;
+  }
+
+  /* Buttons */
+  .btn-row { display: flex; gap: 10px; }
+
+  .btn {
+    flex: 1;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 13px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: box-shadow 0.2s, transform 0.1s;
+    font-family: inherit;
+  }
+  .btn:hover { box-shadow: 0 0 24px var(--accent-glow); }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+
+  .btn.secondary {
+    background: var(--surface);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+  .btn.secondary:hover { box-shadow: 0 0 16px var(--accent-glow); }
+
+  .btn.success {
+    background: var(--success);
+    color: #000;
+  }
+  .btn.success:hover { box-shadow: 0 0 16px rgba(46,213,115,0.3); }
+
+  /* Status */
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    padding: 4px 2px;
+  }
+
+  .status-dot {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; vertical-align: middle;
+  }
+  .status-dot.ok { background: var(--success); }
+  .status-dot.cached { background: var(--warning); }
+  .status-dot.error { background: var(--danger); }
+  .status-dot.loading { background: var(--accent); animation: pulse 1s infinite; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .spinner {
+    display: inline-block; width: 12px; height: 12px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 0.6s linear infinite; vertical-align: middle; margin-right: 5px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Attribution */
+  .attribution { text-align: center; font-size: 0.65rem; color: var(--text-dim); margin-top: 16px; padding-bottom: 8px; }
+  .attribution a { color: var(--accent); text-decoration: none; }
+  .attribution a:hover { text-decoration: underline; }
+
+  /* Responsive */
+  @media (max-width: 420px) {
+    .converter-grid { grid-template-columns: 1fr; gap: 8px; }
+    .swap-btn { width: 100%; height: 36px; }
+    .fee-row { grid-template-columns: 1fr; }
+    .btn-row { flex-direction: column; }
+  }
+
+  .btn:focus-visible, input:focus-visible, select:focus-visible, .swap-btn:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+
+  /* Print styles for invoice */
+  @media print {
+    body { background: #fff; color: #000; padding: 0; }
+    .no-print { display: none !important; }
+    .page { max-width: 100%; }
+    .card { border: 1px solid #ddd; border-radius: 0; padding: 16px; break-inside: avoid; }
+    h1 { color: #333; text-shadow: none; }
+    .result-row.net .value { color: #000; }
+    .result-row.fee .value { color: #333; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <h1>Money Changer</h1>
+
+  <!-- Exchange name -->
+  <div class="card">
+    <div class="field">
+      <label>Exchange Name (optional)</label>
+      <input type="text" id="exchangeName" placeholder="e.g. Casa de Cambio Central">
+    </div>
+  </div>
+
+  <!-- Converter -->
+  <div class="card">
+    <div class="card-title">Exchange Details</div>
+
+    <div class="converter-grid" style="align-items:start;">
+      <div class="field" style="margin-bottom:0;">
+        <label>Client Pays</label>
+        <input type="number" id="amountFrom" value="1000" min="0" step="any" placeholder="1000">
+        <select id="fromCurrency"></select>
+      </div>
+      <button class="swap-btn" id="swapBtn" title="Swap currencies" style="margin-top:20px;">⇔</button>
+      <div class="field" style="margin-bottom:0;">
+        <label>Client Wants (Receives)</label>
+        <input type="number" id="amountTo" value="" min="0" step="any" placeholder="Auto-calculated">
+        <select id="toCurrency"></select>
+      </div>
+    </div>
+
+    <div class="fee-row" style="margin-top:14px;">
+      <div class="field" style="margin-bottom:0;">
+        <label>Your Fee</label>
+        <div class="fee-input-wrap">
+          <input type="number" id="feePercent" value="3.5" min="0" max="99" step="0.1" placeholder="3.5">
+          <span class="fee-suffix">%</span>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:0;">
+        <label>&nbsp;</label>
+        <button class="btn" id="calculateBtn" style="margin-top:0;">Calculate</button>
+      </div>
+    </div>
+
+    <div id="calcMsg" style="margin-top:8px;"></div>
+  </div>
+
+  <!-- Result -->
+  <div class="card" id="resultCard" style="display:none;">
+    <div class="card-title">Calculation Result</div>
+
+    <div class="result-row gross">
+      <span class="label" id="grossLabel">Gross (1000 USD)</span>
+      <span class="value" id="grossValue"> - </span>
+    </div>
+    <div class="result-row fee">
+      <span class="label" id="feeLabel">Fee (3.5%)</span>
+      <span class="value" id="feeValue"> - </span>
+    </div>
+    <div class="result-row net">
+      <span class="label" id="netLabel">Client Receives</span>
+      <span class="value" id="netValue"> - </span>
+    </div>
+
+    <div class="rate-info" id="rateInfo"></div>
+
+    <div class="btn-row" style="margin-top:16px;">
+      <button class="btn success" id="invoiceBtn">📄 Generate Invoice</button>
+      <button class="btn secondary" id="resetBtn">Reset</button>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div class="status-bar">
+    <span id="statusText"><span class="status-dot ok"></span>Ready</span>
+    <span id="lastUpdate"></span>
+  </div>
+
+  <div class="attribution">
+    <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a> - Free, no API key required
+  </div>
+</div>
+
+<!-- Invoice printable area (hidden until generated) -->
+<div id="invoiceArea" style="display:none;"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  var API_BASE = 'https://open.er-api.com/v6/latest/';
+  var CACHE_KEY = 'cc_rates';
+  var CACHE_TIME_KEY = 'cc_rates_time';
+  var SETTINGS_KEY = 'mc_settings';
+
+  var amountFromEl = document.getElementById('amountFrom');
+  var amountToEl = document.getElementById('amountTo');
+  var fromEl = document.getElementById('fromCurrency');
+  var toEl = document.getElementById('toCurrency');
+  var swapBtn = document.getElementById('swapBtn');
+  var feeEl = document.getElementById('feePercent');
+  var nameEl = document.getElementById('exchangeName');
+  var calcBtn = document.getElementById('calculateBtn');
+  var resultCard = document.getElementById('resultCard');
+  var grossLabel = document.getElementById('grossLabel');
+  var grossValue = document.getElementById('grossValue');
+  var feeLabel = document.getElementById('feeLabel');
+  var feeValue = document.getElementById('feeValue');
+  var netLabel = document.getElementById('netLabel');
+  var netValue = document.getElementById('netValue');
+  var rateInfo = document.getElementById('rateInfo');
+  var calcMsg = document.getElementById('calcMsg');
+  var statusText = document.getElementById('statusText');
+  var lastUpdate = document.getElementById('lastUpdate');
+  var invoiceBtn = document.getElementById('invoiceBtn');
+  var resetBtn = document.getElementById('resetBtn');
+  var invoiceArea = document.getElementById('invoiceArea');
+
+  var rates = {};
+  var allCurrencies = [];
+  var lastCalc = null;
+  var lastEdited = 'from'; // 'from' or 'to'
+
+  function init() {
+    // Load saved settings
+    var s = {};
+    try { s = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch(e) {}
+    if (s.feePercent !== undefined) feeEl.value = s.feePercent;
+    if (s.exchangeName) nameEl.value = s.exchangeName;
+
+    var cached = loadCache();
+    if (cached) {
+      rates = cached.rates;
+      buildCurrencyList(Object.keys(rates));
+      populateSelects();
+      setStatus('cached', 'Cached rates loaded');
+      var nextUpdate = parseInt(localStorage.getItem('cc_next_update') || '0');
+      if (Date.now() / 1000 > nextUpdate) fetchRates('USD', true);
+    } else {
+      fetchRates('USD');
+    }
+  }
+
+  function loadCache() {
+    try {
+      var data = JSON.parse(localStorage.getItem(CACHE_KEY));
+      var time = parseInt(localStorage.getItem(CACHE_TIME_KEY) || '0');
+      if (data && data.rates && data.base && Date.now() - time < 86400000) return data;
+    } catch(e) {}
+    return null;
+  }
+
+  function saveCache(ratesObj, base, nextUpdateUnix) {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ rates: ratesObj, base: base }));
+      localStorage.setItem(CACHE_TIME_KEY, Date.now().toString());
+      if (nextUpdateUnix) localStorage.setItem('cc_next_update', nextUpdateUnix.toString());
+    } catch(e) {}
+  }
+
+  function buildCurrencyList(codes) {
+    allCurrencies = codes;
+  }
+
+  function populateSelects() {
+    var currentFrom = fromEl.value || 'USD';
+    var currentTo = toEl.value || 'EUR';
+
+    fromEl.innerHTML = '';
+    toEl.innerHTML = '';
+
+    allCurrencies.forEach(function(code) {
+      var opt1 = document.createElement('option');
+      opt1.value = code;
+      opt1.textContent = code;
+      if (code === currentFrom) opt1.selected = true;
+      fromEl.appendChild(opt1);
+
+      var opt2 = document.createElement('option');
+      opt2.value = code;
+      opt2.textContent = code;
+      if (code === currentTo) opt2.selected = true;
+      toEl.appendChild(opt2);
+    });
+
+    if (!rates[currentFrom]) fromEl.value = 'USD';
+    if (!rates[currentTo]) toEl.value = 'EUR';
+  }
+
+  function fetchRates(base, silent) {
+    if (!silent) setStatus('loading', 'Fetching rates...');
+    calcBtn.disabled = true;
+
+    fetch(API_BASE + base)
+      .then(function(res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function(data) {
+        if (data.result !== 'success') throw new Error(data['error-type'] || 'API error');
+        rates = data.rates;
+        buildCurrencyList(Object.keys(rates).sort());
+        saveCache(rates, data.base_code, data.time_next_update_unix);
+        populateSelects();
+        setStatus('ok', 'Rates updated');
+        if (data.time_last_update_utc) lastUpdate.textContent = 'Last update: ' + data.time_last_update_utc;
+        calcBtn.disabled = false;
+        autoCalc();
+      })
+      .catch(function(err) {
+        if (!silent) {
+          setStatus('error', 'Failed to load rates');
+          showMsg('error', 'Could not fetch rates. ' + err.message);
+        }
+        calcBtn.disabled = false;
+        // Fallback to cache
+        var cached = loadCache();
+        if (cached) {
+          rates = cached.rates;
+          buildCurrencyList(Object.keys(rates));
+          populateSelects();
+        }
+      });
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        feePercent: feeEl.value,
+        exchangeName: nameEl.value,
+        from: fromEl.value,
+        to: toEl.value,
+      }));
+    } catch(e) {}
+  }
+
+  // Core computation — update the other field, return calc data
+  function compute(showResult) {
+    var from = fromEl.value;
+    var to = toEl.value;
+    var feePct = parseFloat(feeEl.value) || 0;
+
+    if (!from || !to) return null;
+    if (isNaN(feePct) || feePct < 0 || feePct > 99) return null;
+    if (!rates[from] || !rates[to]) return null;
+
+    var rate = rates[to] / rates[from];
+    var feeFactor = feePct / 100;
+    var payFrom, wantTo, gross, feeAmount, net;
+    var decGross, decNet, decFee;
+
+    if (lastEdited === 'from') {
+      payFrom = parseFloat(amountFromEl.value);
+      if (isNaN(payFrom) || payFrom <= 0) return null;
+      gross = payFrom * rate;
+      feeAmount = gross * feeFactor;
+      net = gross - feeAmount;
+      wantTo = net;
+      decNet = net < 1 && net > 0 ? 6 : 2;
+      amountToEl.value = net.toFixed(decNet);
+      decGross = gross < 1 && gross > 0 ? 6 : 2;
+      decFee = feeAmount < 1 && feeAmount > 0 ? 6 : 2;
+    } else {
+      wantTo = parseFloat(amountToEl.value);
+      if (isNaN(wantTo) || wantTo <= 0) return null;
+      net = wantTo;
+      gross = net / (1 - feeFactor);
+      feeAmount = gross * feeFactor;
+      payFrom = gross / rate;
+      decNet = net < 1 && net > 0 ? 6 : 2;
+      amountFromEl.value = payFrom.toFixed(2);
+      decGross = gross < 1 && gross > 0 ? 6 : 2;
+      decFee = feeAmount < 1 && feeAmount > 0 ? 6 : 2;
+    }
+
+    if (showResult) {
+      // Display result card
+      resultCard.style.display = '';
+      grossLabel.textContent = 'Gross (' + fmt(payFrom) + ' ' + from + ')';
+      grossValue.textContent = fmt(gross, decGross) + ' ' + to;
+      feeLabel.textContent = 'Fee (' + feePct + '%)';
+      feeValue.textContent = '-' + fmt(feeAmount, decFee) + ' ' + to;
+      netLabel.textContent = fmt(payFrom) + ' ' + from + ' →';
+      netValue.textContent = fmt(net, decNet) + ' ' + to;
+      rateInfo.textContent = '1 ' + from + ' = ' + rate.toFixed(6) + ' ' + to + ' · Fee: ' + feePct + '%';
+
+      lastCalc = {
+        amount: payFrom, from: from, to: to, feePct: feePct,
+        rate: rate, gross: gross, feeAmount: feeAmount, net: net,
+        exchangeName: nameEl.value.trim(), date: new Date(),
+      };
+    }
+
+    saveSettings();
+    showMsg('', '');
+    return true;
+  }
+
+  // Auto-update the other field silently (no result card)
+  function autoCalc() { compute(false); }
+
+  // Show full result card only on explicit Calculate click
+  function doCalc() { compute(true); }
+
+  function fmt(n, d) {
+    if (d === undefined) d = 2;
+    return n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  // --- Invoice ---
+  invoiceBtn.addEventListener('click', function() {
+    if (!lastCalc) { showMsg('error', 'Calculate first'); return; }
+    var c = lastCalc;
+    var dateStr = c.date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    var timeStr = c.date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    var decGross = c.gross < 1 && c.gross > 0 ? 6 : 2;
+    var decNet = c.net < 1 && c.net > 0 ? 6 : 2;
+    var decFee = c.feeAmount < 1 && c.feeAmount > 0 ? 6 : 2;
+    var nm = c.exchangeName || 'Exchange';
+
+    // Build invoice using array join approach for safety
+    var parts = [];
+    parts.push('<!DOCTYPE html>');
+    parts.push('<html><head><meta charset=UTF-8>');
+    parts.push('<title>Invoice - ' + esc(nm) + '</title>');
+    parts.push('<style>');
+    parts.push('*{margin:0;padding:0;box-sizing:border-box}');
+    parts.push('body{font-family:sans-serif;color:#222;padding:40px;max-width:700px;margin:0 auto;background:#fff}');
+    parts.push('.hdr{text-align:center;margin-bottom:32px;padding-bottom:20px;border-bottom:2px solid #7c5cfc}');
+    parts.push('.hdr h1{font-size:1.6rem;color:#7c5cfc;margin-bottom:4px}');
+    parts.push('.hdr .sub{font-size:0.8rem;color:#888}');
+    parts.push('.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee}');
+    parts.push('.row .lbl{color:#666;font-size:0.85rem}');
+    parts.push('.row .val{font-weight:600;font-size:0.9rem;text-align:right}');
+    parts.push('.tots{margin-top:8px;padding:16px;background:#f8f7ff;border-radius:8px}');
+    parts.push('.tots .row.net{padding-top:12px;margin-top:8px;border-top:2px solid #7c5cfc}');
+    parts.push('.tots .row.net .val{font-size:1.3rem;color:#7c5cfc;font-weight:800}');
+    parts.push('.tots .row.fee .val{color:#ff4757}');
+    parts.push('.footer{margin-top:40px;text-align:center;font-size:0.7rem;color:#aaa;border-top:1px solid #eee;padding-top:16px}');
+    parts.push('.stamp{display:inline-block;margin-top:16px;padding:8px 24px;border:2px solid #2ed573;color:#2ed573;border-radius:8px;font-weight:700;font-size:0.85rem;transform:rotate(-5deg)}');
+    parts.push('@media print{body{padding:20px}}');
+    parts.push('</style></head><body>');
+    parts.push('<div class=hdr><h1>' + esc(nm) + '</h1><div class=sub>Currency Exchange Invoice</div><div class=sub>' + dateStr + ' - ' + timeStr + '</div></div>');
+    parts.push('<div class=row><span class=lbl>Client Pays</span><span class=val>' + fmt(c.amount, 2) + ' ' + c.from + '</span></div>');
+    parts.push('<div class=row><span class=lbl>Client Receives</span><span class=val>' + fmt(c.net, decNet) + ' ' + c.to + '</span></div>');
+    parts.push('<div class=row><span class=lbl>Exchange Rate</span><span class=val>1 ' + c.from + ' = ' + c.rate.toFixed(6) + ' ' + c.to + '</span></div>');
+    parts.push('<div class=row><span class=lbl>Your Fee</span><span class=val>' + c.feePct + '%</span></div>');
+    parts.push('<div class=tots>');
+    parts.push('<div class=row><span class=lbl>Gross Conversion</span><span class=val>' + fmt(c.gross, decGross) + ' ' + c.to + '</span></div>');
+    parts.push('<div class=row fee><span class=lbl>Fee Deduction (' + c.feePct + '%)</span><span class=val>-' + fmt(c.feeAmount, decFee) + ' ' + c.to + '</span></div>');
+    parts.push('<div class=row net><span class=lbl>Client Receives</span><span class=val>' + fmt(c.net, decNet) + ' ' + c.to + '</span></div>');
+    parts.push('</div>');
+    parts.push('<div style=text-align:center;margin-top:24px><div class=stamp>SETTLED</div></div>');
+    parts.push('<div class=footer>Rates provided by Exchange Rate API - ' + dateStr + '</div>');
+    parts.push('</body></html>');
+    var html = parts.join('\n');
+
+    var w = window.open('', '_blank', 'width=800,height=900');
+    w.document.write(html);
+    w.document.close();
+    w.onload = function() { w.print(); };
+  });
+
+  // --- Reset ---
+  resetBtn.addEventListener('click', function() {
+    amountFromEl.value = '1000';
+    amountToEl.value = '';
+    feeEl.value = '3.5';
+    lastEdited = 'from';
+    resultCard.style.display = 'none';
+    lastCalc = null;
+    showMsg('', '');
+    saveSettings();
+  });
+
+  // --- Events ---
+  calcBtn.addEventListener('click', doCalc);
+  swapBtn.addEventListener('click', function() {
+    var tCur = fromEl.value; fromEl.value = toEl.value; toEl.value = tCur;
+    var tAmt = amountFromEl.value; amountFromEl.value = amountToEl.value; amountToEl.value = tAmt;
+    if (lastEdited === 'from') lastEdited = 'to'; else lastEdited = 'from';
+    saveSettings(); autoCalc();
+  });
+  fromEl.addEventListener('change', function() { saveSettings(); autoCalc(); });
+  toEl.addEventListener('change', function() { saveSettings(); autoCalc(); });
+  feeEl.addEventListener('input', function() { saveSettings(); autoCalc(); });
+  nameEl.addEventListener('input', saveSettings);
+  amountFromEl.addEventListener('input', function() { lastEdited = 'from'; autoCalc(); });
+  amountFromEl.addEventListener('focus', function() { lastEdited = 'from'; });
+  amountToEl.addEventListener('input', function() { lastEdited = 'to'; autoCalc(); });
+  amountToEl.addEventListener('focus', function() { lastEdited = 'to'; });
+  amountFromEl.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); doCalc(); } });
+  amountToEl.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); doCalc(); } });
+
+  function setStatus(type, text) {
+    var dot = type === 'loading' ? '' : '<span class="status-dot ' + type + '"></span>';
+    var prefix = type === 'loading' ? '<span class="spinner"></span>' : '';
+    statusText.innerHTML = prefix + dot + text;
+  }
+
+  function showMsg(type, text) {
+    if (!text) { calcMsg.innerHTML = ''; calcMsg.className = ''; return; }
+    calcMsg.className = 'msg ' + type;
+    calcMsg.textContent = text;
+  }
+
+  function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+  init();
+})();
+</script>
+
+<div style="max-width:520px;margin:20px auto 0;text-align:center;padding:0 1rem;">
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1rem 1.4rem;">
+    <h3 style="font-size:.85rem;font-weight:700;margin-bottom:.2rem;color:var(--text);">More tools coming  -  get notified</h3>
+    <p style="color:var(--text-dim);font-size:.72rem;margin-bottom:.7rem;">New Hashcode tools and games. No spam.</p>
+    <form id="email-form" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+      <input type="email" name="email" data-fs-field placeholder="you@example.com" required
+        style="flex:1;min-width:160px;padding:.45rem .6rem;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:.82rem;outline:none;" />
+      <button type="submit" data-fs-submit-btn style="background:var(--accent);color:#fff;border:none;padding:.45rem 1rem;border-radius:8px;font-weight:600;font-size:.82rem;cursor:pointer;">Subscribe</button>
+    </form>
+    <div data-fs-success style="color:var(--success);font-size:.75rem;margin-top:.4rem;"></div>
+    <div data-fs-error style="color:var(--danger);font-size:.75rem;margin-top:.4rem;"></div>
+    <span data-fs-error="email" style="display:block;color:var(--danger);font-size:.7rem;margin-top:3px;"></span>
+  </div>
+</div>
+
+<div style="max-width:520px;margin:12px auto 32px;text-align:center;padding:0 1rem;">
+  <p style="color:var(--text-dim);font-size:.72rem;">
+    Money Changer  -  A <strong style="color:var(--accent);">Hashcode</strong> tool. Free, no ads, no data collection.
+  </p>
+</div>
+
+<script>
+  window.formspree = window.formspree || function () { (formspree.q = formspree.q || []).push(arguments); };
+  formspree('initForm', { formElement: '#email-form', formId: 'xnjwwlzw' });
+</script>
+<script src="https://unpkg.com/@formspree/ajax@1" defer></script>
+</body>
+</html>
